@@ -1,9 +1,13 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+#include "solde.txt"
 
 typedef struct User{
     int id;
     char name[50];
+    int code;
 } User;
 
 typedef struct Account{
@@ -14,22 +18,40 @@ typedef struct Account{
 } Account;
 
 int main() {
-    Account account;
-    account.user.id = 1;
-    snprintf(account.user.name, sizeof(account.user.name), "John Doe");
-    account.balance = 1000.0f;
-    account.account_number = 123456;
-    account.sold = 500.0f;
+    User User;
 
-    printf("Account Information:\n");
-    printf("User ID: %d\n", account.user.id);
-    printf("User Name: %s\n", account.user.name);
-    printf("Balance: %.2f\n", account.balance);
-    printf("Account Number: %d\n", account.account_number);
-    printf("Sold: %.2f\n", account.sold);
+
+    open("solde.txt", "r");
+    if (solde.txt == NULL) {
+        printf("Erreur lors de l'ouverture du fichier.\n");
+        return 1;
+    }
+    printf("Entrez l'id de votre compte : ");
+    int id;
+    scanf("%d", &id);
+    User.id = id;
+    printf("Bonjour, utilisateur %d !\n", User.id);
+    printf("Entrez le code de votre carte bancaire : ");
+    int code;
+    scanf("%d", &code);
+    User.code = code;
+
+    
+
+
 
     return 0;
 }
 
+
+int choix() {
+    int choix;
+    printf("1. Retrait\n");
+    printf("2. Dépôt\n");
+    printf("3. Quitter\n");
+    printf("Entrez votre choix : ");
+    scanf("%d", &choix);
+    return choix;
+}
 
 
