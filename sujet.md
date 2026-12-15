@@ -19,3 +19,6 @@ Retrait d'espèces
 
 balance : argent sur le compte
 solde : opération
+
+/src : code
+/data : fichiers txt
