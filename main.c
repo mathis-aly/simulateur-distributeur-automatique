@@ -1,44 +1,15 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
+#include "src/operation.c"
 
-#include "solde.txt"
 
-typedef struct User{
-    int id;
-    char name[50];
-    int code;
-} User;
-
-typedef struct Account{
-    User user;
-    float balance;
-    int account_number;
-    float sold;
-} Account;
 
 int main() {
-    User User;
-
-
-    open("solde.txt", "r");
-    if (solde.txt == NULL) {
-        printf("Erreur lors de l'ouverture du fichier.\n");
-        return 1;
-    }
-    printf("Entrez l'id de votre compte : ");
-    int id;
-    scanf("%d", &id);
-    User.id = id;
-    printf("Bonjour, utilisateur %d !\n", User.id);
-    printf("Entrez le code de votre carte bancaire : ");
-    int code;
-    scanf("%d", &code);
-    User.code = code;
-
-    
-
-
+    createAccount(1, "Alice Martin", 0.0f, 1001, 1234, 0.0f);
+    createAccount(2, "Karim Dupont", 0.0f, 1002, 2345, 0.0f);
+    createAccount(3, "Sofia Bernard", 0.0f, 1003, 3456, 0.0f);
+    puts("\n");
+    distributeur();
 
     return 0;
 }
