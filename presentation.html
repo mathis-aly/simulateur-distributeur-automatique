@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Soutenance — Distributeur Automatique Bancaire (C)</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: rgba(17, 24, 39, 0.72);
+      --surface-solid: #0f172a;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text: #f8fafc;
+      --text-soft: #cbd5e1;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --accent-3: #c084fc;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --code-bg: #060913;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient background glow + subtle dot grid */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.14), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(129, 140, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 50% 90%, rgba(52, 211, 153, 0.08), transparent 45%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: radial-gradient(ellipse at center, black 45%, transparent 90%);
+      -webkit-mask-image: radial-gradient(ellipse at center, black 45%, transparent 90%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Progress bar */
+    .progress-track {
+      height: 3px;
+      background: rgba(255, 255, 255, 0.06);
+      width: 100%;
+      position: relative;
+      z-index: 10;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent-3));
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+      width: 0%;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Deck */
+    .deck {
+      flex: 1;
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 56px 18px;
+      overflow: hidden;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1220px;
+      height: 100%;
+      flex-direction: column;
+      justify-content: center;
+      gap: 22px;
+      animation: slideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .slide.active { display: flex; }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(14px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Slide Header */
+    .slide-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .step-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .step-tag::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 4.4vw, 3.6rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      background: linear-gradient(135deg, #ffffff 25%, #7dd3fc 65%, #a5b4fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    h2 {
+      font-size: clamp(1.5rem, 2.3vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    h3 {
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h3 .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent);
+      display: inline-block;
+    }
+    h3 .dot.purple { background: var(--accent-3); }
+    h3 .dot.green { background: var(--green); }
+
+    /* Speaker Badges */
+    .speaker {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      backdrop-filter: blur(8px);
+      letter-spacing: 0.02em;
+    }
+    .speaker.b1 {
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .speaker.b2 {
+      background: rgba(192, 132, 252, 0.12);
+      color: #d8b4fe;
+      border: 1px solid rgba(192, 132, 252, 0.35);
+    }
+    .speaker.both {
+      background: rgba(52, 211, 153, 0.12);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    /* Grids & Glass Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+    .grid-2-wide {
+      display: grid;
+      grid-template-columns: 0.88fr 1.12fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-top-color: rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .card.highlight {
+      border-color: rgba(56, 189, 248, 0.35);
+      background: linear-gradient(160deg, rgba(56, 189, 248, 0.1), rgba(17, 24, 39, 0.78));
+    }
+
+    ul { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+    li {
+      position: relative;
+      padding-left: 20px;
+      line-height: 1.55;
+      color: var(--text-soft);
+      font-size: 0.98rem;
+    }
+    li strong { color: #ffffff; font-weight: 600; }
+    li::before {
+      content: "›";
+      position: absolute;
+      left: 2px;
+      top: -1px;
+      color: var(--accent);
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    p { color: var(--muted); line-height: 1.6; font-size: 1rem; }
+
+    /* macOS-style Code Blocks */
+    .code-wrap {
+      background: var(--code-bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+    }
+    .code-title {
+      background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--border);
+      padding: 9px 14px;
+      font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .code-title-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .mac-dots {
+      display: flex;
+      gap: 6px;
+    }
+    .mac-dots span {
+      width: 10px; height: 10px; border-radius: 50%;
+    }
+    .mac-dots span:nth-child(1) { background: #ef4444; }
+    .mac-dots span:nth-child(2) { background: #f59e0b; }
+    .mac-dots span:nth-child(3) { background: #10b981; }
+
+    pre {
+      padding: 16px 18px;
+      overflow-x: auto;
+      font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.83rem;
+      line-height: 1.55;
+      color: #e2e8f0;
+      flex: 1;
+    }
+    code.inline {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.86em;
+    }
+    .kw { color: #c084fc; font-weight: 600; }
+    .ty { color: #38bdf8; }
+    .fn { color: #60a5fa; }
+    .st { color: #34d399; }
+    .nu { color: #fbbf24; }
+    .cm { color: #64748b; font-style: italic; }
+
+    /* Title slide */
+    .title-slide {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 36px;
+      align-items: center;
+      text-align: left;
+    }
+    .title-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 20px;
+    }
+    .title-visual {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .title-visual svg {
+      width: 100%;
+      max-width: 340px;
+      height: auto;
+      filter: drop-shadow(0 24px 48px rgba(56, 189, 248, 0.18));
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #7dd3fc;
+      font-size: 0.84rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .pill-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+    }
+    .pill {
+      background: var(--surface);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      color: #e2e8f0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Diagram box */
+    .diagram-box {
+      background: rgba(6, 9, 19, 0.85);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .diagram-box svg {
+      width: 100%;
+      height: auto;
+      max-height: 410px;
+    }
+
+    /* Demo steps */
+    .demo-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    .demo-step {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-top-color: rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+    }
+    .demo-num {
+      width: 32px; height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(129, 140, 248, 0.25));
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #e0f2fe;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 0.92rem;
+    }
+
+    /* Sommaire & End slide */
+    .toc-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .toc-item {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .toc-item:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .toc-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .toc-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+      font-weight: 800;
+      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .toc-title {
+      font-weight: 600;
+      color: var(--text);
+      font-size: 0.96rem;
+    }
+    .end-slide {
+      text-align: center;
+      align-items: center;
+      gap: 24px;
+    }
+
+    /* Footer */
+    footer {
+      height: 60px;
+      border-top: 1px solid var(--border);
+      background: rgba(7, 11, 20, 0.85);
+      backdrop-filter: blur(12px);
+      padding: 0 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      color: var(--muted);
+      position: relative;
+      z-index: 10;
+    }
+    .dots {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .dot-nav {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.3);
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .dot-nav.active {
+      width: 24px;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    }
+    .controls { display: flex; gap: 8px; align-items: center; }
+    button.ctrl {
+      background: rgba(30, 41, 59, 0.8);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    button.ctrl:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+    button.ctrl:disabled { opacity: 0.35; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+
+  <main class="deck">
+
+    <!-- SLIDE 0 : TITRE -->
+    <section class="slide active">
+      <div class="title-slide">
+        <div class="title-left">
+          <div class="hero-badge">Soutenance Projet C</div>
+          <h1>Distributeur Automatique Bancaire</h1>
+          <p style="font-size: 1.15rem; color: #cbd5e1;">
+            Simulation d'un DAB en C : comptes, sécurité PIN et persistance sur disque.
+          </p>
+          <div class="pill-row">
+            <span class="pill">Langage C</span>
+            <span class="pill">Sécurité PIN</span>
+            <span class="pill">Persistance .txt</span>
+          </div>
+          <div class="pill-row" style="margin-top: 4px;">
+            <span class="speaker b1">Liam</span>
+            <span class="speaker b2">Mathis</span>
+          </div>
+        </div>
+
+        <div class="title-visual">
+          <svg viewBox="0 0 320 380" xmlns="http://www.w3.org/2000/svg" aria-label="Illustration DAB">
+            <defs>
+              <linearGradient id="atmBody" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#1e293b" />
+                <stop offset="100%" stop-color="#0f172a" />
+              </linearGradient>
+              <linearGradient id="atmScreen" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#0c4a6e" />
+                <stop offset="100%" stop-color="#020617" />
+              </linearGradient>
+              <linearGradient id="billGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#34d399" />
+                <stop offset="100%" stop-color="#059669" />
+              </linearGradient>
+            </defs>
+
+            <!-- Corps du DAB -->
+            <rect x="26" y="14" width="268" height="352" rx="24" fill="url(#atmBody)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2" />
+            <!-- Bandeau banque -->
+            <rect x="46" y="32" width="228" height="32" rx="10" fill="#0b1220" stroke="#334155" />
+            <circle cx="66" cy="48" r="6" fill="#38bdf8" />
+            <text x="82" y="53" fill="#e2e8f0" font-size="13" font-weight="700" letter-spacing="1.5">DAB • BANQUE C</text>
+
+            <!-- Écran -->
+            <rect x="46" y="78" width="160" height="106" rx="12" fill="url(#atmScreen)" stroke="#38bdf8" stroke-width="1.5" />
+            <text x="60" y="102" fill="#7dd3fc" font-size="11" font-weight="700">SOLDE DISPONIBLE</text>
+            <text x="60" y="132" fill="#ffffff" font-size="24" font-weight="800">1 250.00 €</text>
+            <rect x="60" y="148" width="58" height="18" rx="5" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="0.8" />
+            <text x="89" y="160" fill="#e0f2fe" font-size="9" font-weight="600" text-anchor="middle">DÉPÔT</text>
+            <rect x="126" y="148" width="66" height="18" rx="5" fill="rgba(52,211,153,0.22)" stroke="#34d399" stroke-width="0.8" />
+            <text x="159" y="160" fill="#d1fae5" font-size="9" font-weight="600" text-anchor="middle">RETRAIT</text>
+
+            <!-- Lecteur de carte -->
+            <rect x="218" y="88" width="56" height="86" rx="10" fill="#0b1220" stroke="#334155" />
+            <rect x="228" y="104" width="36" height="6" rx="3" fill="#38bdf8" />
+            <rect x="232" y="114" width="28" height="44" rx="4" fill="#818cf8" opacity="0.85" />
+            <rect x="237" y="122" width="10" height="8" rx="2" fill="#fbbf24" />
+
+            <!-- Clavier PIN -->
+            <rect x="46" y="200" width="144" height="86" rx="12" fill="#0b1220" stroke="#334155" />
+            <rect x="58" y="212" width="24" height="16" rx="4" fill="#1e293b" /><rect x="88" y="212" width="24" height="16" rx="4" fill="#1e293b" /><rect x="118" y="212" width="24" height="16" rx="4" fill="#1e293b" />
+            <rect x="58" y="234" width="24" height="16" rx="4" fill="#1e293b" /><rect x="88" y="234" width="24" height="16" rx="4" fill="#1e293b" /><rect x="118" y="234" width="24" height="16" rx="4" fill="#1e293b" />
+            <rect x="58" y="256" width="24" height="16" rx="4" fill="#1e293b" /><rect x="88" y="256" width="24" height="16" rx="4" fill="#1e293b" /><rect x="118" y="256" width="24" height="16" rx="4" fill="#1e293b" />
+            <rect x="150" y="212" width="28" height="16" rx="4" fill="#ef4444" opacity="0.85" />
+            <rect x="150" y="234" width="28" height="16" rx="4" fill="#f59e0b" opacity="0.85" />
+            <rect x="150" y="256" width="28" height="16" rx="4" fill="#10b981" opacity="0.85" />
+
+            <!-- Badge PIN -->
+            <rect x="204" y="200" width="70" height="86" rx="12" fill="#0b1220" stroke="#334155" />
+            <text x="239" y="236" fill="#c084fc" font-size="11" font-weight="700" text-anchor="middle">PIN</text>
+            <text x="239" y="256" fill="#f8fafc" font-size="14" font-weight="700" text-anchor="middle">• • • •</text>
+
+            <!-- Distributeur de billets -->
+            <rect x="46" y="302" width="228" height="46" rx="10" fill="#0b1220" stroke="#334155" />
+            <rect x="64" y="314" width="192" height="10" rx="5" fill="#020617" stroke="#475569" />
+            <rect x="92" y="318" width="136" height="38" rx="6" fill="url(#billGrad)" stroke="#6ee7b7" stroke-width="1.2" />
+            <circle cx="160" cy="337" r="10" fill="rgba(255,255,255,0.22)" />
+            <text x="160" y="341" fill="#ffffff" font-size="12" font-weight="800" text-anchor="middle">€</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- SOMMAIRE -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="step-tag">Plan de la présentation</div>
+          <h2>Sommaire</h2>
+        </div>
+        <span class="speaker both">Liam &amp; Mathis</span>
+      </div>
+      <div class="toc-grid">
+        <div class="toc-item" onclick="goToSlide(2)">
+          <div class="toc-left"><div class="toc-num">1</div><span class="toc-title">Introduction &amp; Cahier des charges</span></div>
+          <span class="speaker b1">Liam</span>
+        </div>
+        <div class="toc-item" onclick="goToSlide(3)">
+          <div class="toc-left"><div class="toc-num">2</div><span class="toc-title">Architecture &amp; Organisation des fichiers</span></div>
+          <span class="speaker b1">Liam</span>
+        </div>
+        <div class="toc-item" onclick="goToSlide(4)">
+          <div class="toc-left"><div class="toc-num">3</div><span class="toc-title">Interactions des composants</span></div>
+          <span class="speaker both">Liam &amp; Mathis</span>
+        </div>
+        <div class="toc-item" onclick="goToSlide(5)">
+          <div class="toc-left"><div class="toc-num">4</div><span class="toc-title">Modélisation des données (struct.h)</span></div>
+          <span class="speaker b1">Liam</span>
+        </div>
+        <div class="toc-item" onclick="goToSlide(6)">
+          <div class="toc-left"><div class="toc-num">5</div><span class="toc-title">Sécurité &amp; Authentification PIN</span></div>
+          <span class="speaker b2">Mathis</span>
+        </div>
+        <div class="toc-item" onclick="goToSlide(7)">
+          <div class="toc-left"><div class="toc-num">6</div><span class="toc-title">Opérations bancaires &amp; Persistance</span></div>
+          <span class="speaker b2">Mathis</span>
+        </div>
+        <div class="toc-item" onclick="goToSlide(8)">
+          <div class="toc-left"><div class="toc-num">7</div><span class="toc-title">Démonstration en direct</span></div>
+          <span class="speaker both">Liam &amp; Mathis</span>
+        </div>
+        <div class="toc-item" onclick="goToSlide(9)">
+          <div class="toc-left"><div class="toc-num">8</div><span class="toc-title">Bilan &amp; Différences avec un vrai DAB</span></div>
+          <span class="speaker both">Liam &amp; Mathis</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 1 -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="step-tag">Étape 1 sur 8</div>
+          <h2>Introduction &amp; Cahier des charges</h2>
+        </div>
+        <span class="speaker b1">Liam</span>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3><span class="dot"></span> Objectifs</h3>
+          <ul>
+            <li>Simuler un <strong>DAB</strong> en ligne de commande.</li>
+            <li>3 opérations : <strong>Solde</strong>, <strong>Dépôt</strong>, <strong>Retrait</strong>.</li>
+            <li>Gestion de plusieurs comptes clients.</li>
+          </ul>
+        </div>
+        <div class="card highlight">
+          <h3><span class="dot purple"></span> Contraintes clés</h3>
+          <ul>
+            <li><strong>Structures C</strong> (<code class="inline">User</code>, <code class="inline">Account</code>).</li>
+            <li><strong>Code PIN</strong> limité à 3 essais (<code class="inline">RemainingTries</code>).</li>
+            <li><strong>Validations</strong> : refus des montants invalides ou &gt; solde.</li>
+            <li><strong>Persistance</strong> : sauvegarde immédiate en <code class="inline">.txt</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 2 -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="step-tag">Étape 2 sur 8</div>
+          <h2>Architecture &amp; Organisation des fichiers</h2>
+        </div>
+        <span class="speaker b1">Liam</span>
+      </div>
+      <div class="grid-2">
+        <div class="code-wrap">
+          <div class="code-title">
+            <div class="code-title-left"><div class="mac-dots"><span></span><span></span><span></span></div><span>Arborescence du dépôt</span></div>
+            <span>feature/header</span>
+          </div>
+<pre>projet-groupe-c/
+├── main.c              <span class="cm">// Point d'entrée &amp; init des comptes</span>
+├── Makefile            <span class="cm">// Compilation (-Wall -Wextra -Iinclude)</span>
+├── include/
+│   ├── struct.h        <span class="cm">// Types User et Account</span>
+│   └── operation.h     <span class="cm">// Prototypes des fonctions</span>
+├── src/
+│   └── operation.c     <span class="cm">// Logique métier &amp; I/O fichiers</span>
+└── data/
+    ├── balance1001.txt <span class="cm">// Solde persistant Alice</span>
+    ├── balance1002.txt <span class="cm">// Solde persistant Karim</span>
+    └── balance1003.txt <span class="cm">// Solde persistant Sofia</span></pre>
+        </div>
+        <div class="code-wrap">
+          <div class="code-title">
+            <div class="code-title-left"><div class="mac-dots"><span></span><span></span><span></span></div><span>Makefile &amp; main.c</span></div>
+            <span>Compilation séparée</span>
+          </div>
+<pre><span class="cm"># Makefile</span>
+CC = cc
+CFLAGS = -Wall -Wextra -Iinclude
+TARGET = distributeur
+SRCS = main.c src/operation.c
+
+<span class="cm">/* main.c */</span>
+<span class="kw">#include</span> <span class="st">&lt;stdio.h&gt;</span>
+<span class="kw">#include</span> <span class="st">"operation.h"</span>
+
+<span class="ty">int</span> <span class="fn">main</span>(<span class="ty">void</span>) {
+    <span class="fn">createAccount</span>(<span class="nu">1</span>, <span class="st">"Alice Martin"</span>, <span class="nu">0.0f</span>, <span class="nu">1001</span>, <span class="nu">1234</span>, <span class="nu">0.0f</span>);
+    <span class="fn">createAccount</span>(<span class="nu">2</span>, <span class="st">"Karim Dupont"</span>, <span class="nu">0.0f</span>, <span class="nu">1002</span>, <span class="nu">2345</span>, <span class="nu">0.0f</span>);
+    <span class="fn">createAccount</span>(<span class="nu">3</span>, <span class="st">"Sofia Bernard"</span>, <span class="nu">0.0f</span>, <span class="nu">1003</span>, <span class="nu">3456</span>, <span class="nu">0.0f</span>);
+    <span class="fn">distributeur</span>();
+    <span class="kw">return</span> <span class="nu">0</span>;
+}</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 3 : GRAPHE -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="step-tag">Étape 3 sur 8</div>
+          <h2>Interactions des composants &amp; Fonctionnement général</h2>
+        </div>
+        <span class="speaker both">Liam &amp; Mathis</span>
+      </div>
+      <div class="diagram-box">
+        <svg viewBox="0 0 1060 390" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="gBlue" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.25" />
+              <stop offset="100%" stop-color="#0f172a" stop-opacity="0.95" />
+            </linearGradient>
+            <linearGradient id="gGreen" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#10b981" stop-opacity="0.25" />
+              <stop offset="100%" stop-color="#022c22" stop-opacity="0.95" />
+            </linearGradient>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc" />
+            </marker>
+            <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+            </marker>
+          </defs>
+
+          <!-- Zone include/ -->
+          <rect x="20" y="16" width="230" height="115" rx="14" fill="#0f172a" stroke="#c084fc" stroke-opacity="0.7" stroke-dasharray="5 4" />
+          <text x="36" y="40" fill="#d8b4fe" font-size="13" font-weight="700">include/ (En-têtes)</text>
+          <rect x="36" y="52" width="198" height="28" rx="7" fill="#1e293b" stroke="#475569" />
+          <text x="135" y="70" fill="#f1f5f9" font-size="12" text-anchor="middle">struct.h (User, Account)</text>
+          <rect x="36" y="88" width="198" height="28" rx="7" fill="#1e293b" stroke="#475569" />
+          <text x="135" y="106" fill="#f1f5f9" font-size="12" text-anchor="middle">operation.h (Prototypes)</text>
+
+          <!-- Utilisateur -->
+          <rect x="20" y="175" width="170" height="74" rx="14" fill="url(#gBlue)" stroke="#38bdf8" stroke-width="1.5" />
+          <text x="105" y="206" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Utilisateur</text>
+          <text x="105" y="227" fill="#bae6fd" font-size="11" text-anchor="middle">Terminal (stdin / stdout)</text>
+
+          <!-- main.c -->
+          <rect x="240" y="175" width="140" height="74" rx="14" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+          <text x="310" y="206" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">main.c</text>
+          <text x="310" y="227" fill="#94a3b8" font-size="11" text-anchor="middle">Init + distributeur()</text>
+
+          <!-- Zone src/operation.c -->
+          <rect x="430" y="16" width="380" height="356" rx="16" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.8" />
+          <text x="450" y="42" fill="#7dd3fc" font-size="14" font-weight="700">src/operation.c (Logique métier)</text>
+
+          <rect x="452" y="58" width="336" height="44" rx="9" fill="#1e293b" stroke="#475569" />
+          <text x="620" y="85" fill="#f1f5f9" font-size="13" text-anchor="middle">createAccount() — Init / Chargement</text>
+
+          <rect x="452" y="118" width="336" height="52" rx="9" fill="#1e293b" stroke="#c084fc" />
+          <text x="620" y="140" fill="#ffffff" font-size="13" font-weight="600" text-anchor="middle">connectToAccount() + getAccountByNumber()</text>
+          <text x="620" y="158" fill="#d8b4fe" font-size="11" text-anchor="middle">Vérification PIN (RemainingTries = 3)</text>
+
+          <rect x="452" y="188" width="336" height="40" rx="9" fill="#1e293b" stroke="#38bdf8" />
+          <text x="620" y="213" fill="#ffffff" font-size="13" font-weight="600" text-anchor="middle">loop(Account*) — Menu interactif (1 à 4)</text>
+
+          <rect x="452" y="246" width="104" height="52" rx="9" fill="#1e293b" stroke="#34d399" />
+          <text x="504" y="269" fill="#ffffff" font-size="12" font-weight="600" text-anchor="middle">consult</text>
+          <text x="504" y="286" fill="#6ee7b7" font-size="10" text-anchor="middle">Lecture (r)</text>
+
+          <rect x="568" y="246" width="104" height="52" rx="9" fill="#1e293b" stroke="#34d399" />
+          <text x="620" y="269" fill="#ffffff" font-size="12" font-weight="600" text-anchor="middle">deposit</text>
+          <text x="620" y="286" fill="#6ee7b7" font-size="10" text-anchor="middle">r puis w</text>
+
+          <rect x="684" y="246" width="104" height="52" rx="9" fill="#1e293b" stroke="#34d399" />
+          <text x="736" y="269" fill="#ffffff" font-size="12" font-weight="600" text-anchor="middle">withdraw</text>
+          <text x="736" y="286" fill="#6ee7b7" font-size="10" text-anchor="middle">r puis w</text>
+
+          <rect x="452" y="314" width="336" height="40" rx="9" fill="#060913" stroke="#334155" />
+          <text x="620" y="339" fill="#94a3b8" font-size="12" text-anchor="middle">Mémoire : ACCOUNTS[100] &amp; ACCOUNT_STORAGE[100]</text>
+
+          <!-- Zone data/ -->
+          <rect x="860" y="110" width="180" height="170" rx="16" fill="url(#gGreen)" stroke="#34d399" stroke-width="1.5" />
+          <text x="950" y="142" fill="#6ee7b7" font-size="14" font-weight="700" text-anchor="middle">data/</text>
+          <text x="950" y="162" fill="#a7f3d0" font-size="11" text-anchor="middle">Persistance disque</text>
+          <rect x="878" y="178" width="144" height="24" rx="6" fill="rgba(2,44,34,0.85)" stroke="#059669" />
+          <text x="950" y="194" fill="#ecfdf5" font-size="11" text-anchor="middle">balance1001.txt</text>
+          <rect x="878" y="208" width="144" height="24" rx="6" fill="rgba(2,44,34,0.85)" stroke="#059669" />
+          <text x="950" y="224" fill="#ecfdf5" font-size="11" text-anchor="middle">balance1002.txt</text>
+          <rect x="878" y="238" width="144" height="24" rx="6" fill="rgba(2,44,34,0.85)" stroke="#059669" />
+          <text x="950" y="254" fill="#ecfdf5" font-size="11" text-anchor="middle">balance1003.txt</text>
+
+          <!-- Flèches -->
+          <line x1="190" y1="212" x2="238" y2="212" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)" />
+          <line x1="380" y1="212" x2="428" y2="212" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)" />
+          <path d="M 250 102 L 310 102 L 310 173" fill="none" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-purple)" />
+          <line x1="250" y1="74" x2="428" y2="74" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-purple)" />
+          <line x1="788" y1="80" x2="858" y2="150" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-green)" />
+          <line x1="788" y1="272" x2="858" y2="220" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-green)" marker-start="url(#arrow-green)" />
+        </svg>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 4 -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="step-tag">Étape 4 sur 8</div>
+          <h2>Modélisation des données (<code class="inline">include/struct.h</code>)</h2>
+        </div>
+        <span class="speaker b1">Liam</span>
+      </div>
+      <div class="grid-2-wide">
+        <div class="card">
+          <h3><span class="dot"></span> Choix de conception</h3>
+          <ul>
+            <li><strong>Composition</strong> : <code class="inline">Account</code> intègre <code class="inline">User</code>.</li>
+            <li><strong>Include guards</strong> (<code class="inline">#ifndef STRUCT_H</code>).</li>
+            <li><strong>Stockage</strong> : tableau de comptes en mémoire.</li>
+            <li><strong>Fichier dédié</strong> : <code class="inline">balanceFile</code> par compte.</li>
+          </ul>
+        </div>
+        <div class="code-wrap">
+          <div class="code-title">
+            <div class="code-title-left"><div class="mac-dots"><span></span><span></span><span></span></div><span>include/struct.h</span></div>
+            <span>Types C</span>
+          </div>
+<pre><span class="kw">#ifndef</span> STRUCT_H
+<span class="kw">#define</span> STRUCT_H
+
+<span class="kw">typedef struct</span> <span class="ty">User</span> {
+    <span class="ty">int</span> id;
+    <span class="ty">char</span> name[<span class="nu">50</span>];
+} <span class="ty">User</span>;
+
+<span class="kw">typedef struct</span> <span class="ty">Account</span> {
+    <span class="ty">User</span> user;
+    <span class="ty">char</span> balanceFile[<span class="nu">50</span>];
+    <span class="ty">float</span> balance;
+    <span class="ty">int</span> account_number;
+    <span class="ty">int</span> code;
+    <span class="ty">float</span> sold;
+} <span class="ty">Account</span>;
+
+<span class="kw">#endif</span></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 5 -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="step-tag">Étape 5 sur 8</div>
+          <h2>Sécurité &amp; Authentification par code PIN</h2>
+        </div>
+        <span class="speaker b2">Mathis</span>
+      </div>
+      <div class="grid-2-wide">
+        <div class="card">
+          <h3><span class="dot purple"></span> Mécanisme &amp; Correctifs</h3>
+          <ul>
+            <li><strong>3 essais max</strong> (<code class="inline">RemainingTries</code>).</li>
+            <li><strong>Vidage de <code class="inline">stdin</code></strong> en cas de saisie non numérique.</li>
+            <li><strong>Correctif #1</strong> : blocage garanti après 3 erreurs.</li>
+            <li><strong>Correctif #2</strong> : pas d'accès auto si PIN = <code class="inline">0</code>.</li>
+          </ul>
+        </div>
+        <div class="code-wrap">
+          <div class="code-title">
+            <div class="code-title-left"><div class="mac-dots"><span></span><span></span><span></span></div><span>src/operation.c</span></div>
+            <span>connectToAccount()</span>
+          </div>
+<pre><span class="ty">int</span> RemainingTries = <span class="nu">3</span>;
+<span class="ty">int</span> code;
+<span class="kw">while</span> (RemainingTries &gt; <span class="nu">0</span>) {
+    <span class="fn">printf</span>(<span class="st">"Enter your code (Remaining tries: %d): "</span>, RemainingTries);
+    <span class="kw">if</span> (<span class="fn">scanf</span>(<span class="st">"%d"</span>, &amp;code) != <span class="nu">1</span>) {
+        <span class="ty">int</span> character;
+        <span class="kw">while</span> ((character = <span class="fn">getchar</span>()) != <span class="st">'\n'</span> &amp;&amp; character != EOF) {}
+        <span class="fn">printf</span>(<span class="st">"Invalid code.\n"</span>);
+        RemainingTries--;
+        <span class="kw">continue</span>;
+    }
+    <span class="kw">if</span> (code == account-&gt;code) {
+        <span class="fn">printf</span>(<span class="st">"Connected to account successfully!\n"</span>);
+        <span class="kw">return</span> account;
+    }
+    <span class="fn">printf</span>(<span class="st">"Incorrect code.\n"</span>);
+    RemainingTries--;
+}
+<span class="fn">printf</span>(<span class="st">"Too many incorrect attempts. Exiting.\n"</span>);
+<span class="kw">return</span> NULL;</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 6 -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="step-tag">Étape 6 sur 8</div>
+          <h2>Opérations bancaires &amp; Persistance fiable</h2>
+        </div>
+        <span class="speaker b2">Mathis</span>
+      </div>
+      <div class="grid-2">
+        <div class="code-wrap">
+          <div class="code-title">
+            <div class="code-title-left"><div class="mac-dots"><span></span><span></span><span></span></div><span>src/operation.c</span></div>
+            <span>createAccount()</span>
+          </div>
+<pre><span class="ty">FILE</span>* existing_file = <span class="fn">fopen</span>(account.balanceFile, <span class="st">"r"</span>);
+<span class="kw">if</span> (existing_file != NULL) {
+    <span class="ty">float</span> saved_balance;
+    <span class="kw">if</span> (<span class="fn">fscanf</span>(existing_file, <span class="st">"%f"</span>, &amp;saved_balance) == <span class="nu">1</span>) {
+        account.balance = saved_balance;
+    }
+    <span class="fn">fclose</span>(existing_file);
+} <span class="kw">else</span> {
+    <span class="ty">FILE</span>* balance_file = <span class="fn">fopen</span>(account.balanceFile, <span class="st">"w"</span>);
+    <span class="fn">fprintf</span>(balance_file, <span class="st">"%.2f\n"</span>, balance);
+    <span class="fn">fclose</span>(balance_file);
+}</pre>
+        </div>
+        <div class="code-wrap">
+          <div class="code-title">
+            <div class="code-title-left"><div class="mac-dots"><span></span><span></span><span></span></div><span>src/operation.c</span></div>
+            <span>withdrawMoney()</span>
+          </div>
+<pre><span class="kw">if</span> (amount &lt;= <span class="nu">0</span>) { <span class="kw">return</span>; }
+<span class="ty">FILE</span>* balance_file = <span class="fn">fopen</span>(account-&gt;balanceFile, <span class="st">"r"</span>);
+<span class="fn">fscanf</span>(balance_file, <span class="st">"%f"</span>, &amp;balance);
+<span class="fn">fclose</span>(balance_file);
+
+<span class="kw">if</span> (amount &gt; balance) {
+    <span class="fn">printf</span>(<span class="st">"Insufficient funds.\n"</span>);
+    <span class="kw">return</span>;
+}
+balance -= amount;
+<span class="cm">// Réouverture en "w" pour tronquer proprement</span>
+balance_file = <span class="fn">fopen</span>(account-&gt;balanceFile, <span class="st">"w"</span>);
+<span class="fn">fprintf</span>(balance_file, <span class="st">"%.2f\n"</span>, balance);
+<span class="fn">fclose</span>(balance_file);
+account-&gt;balance = balance;</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 7 -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="step-tag">Étape 7 sur 8</div>
+          <h2>Démonstration en direct</h2>
+        </div>
+        <span class="speaker both">Liam &amp; Mathis</span>
+      </div>
+      <div class="code-wrap">
+        <div class="code-title">
+          <div class="code-title-left"><div class="mac-dots"><span></span><span></span><span></span></div><span>Terminal</span></div>
+          <span>Compilation &amp; Exécution</span>
+        </div>
+<pre><span class="st">$</span> make &amp;&amp; ./distributeur</pre>
+      </div>
+      <div class="demo-grid">
+        <div class="demo-step">
+          <div class="demo-num">1</div>
+          <h3>Test sécurité</h3>
+          <p style="font-size: 0.9rem;">Compte <code class="inline">1001</code>, saisir 3 fois <code class="inline">a</code> ou un mauvais code → blocage immédiat.</p>
+        </div>
+        <div class="demo-step">
+          <div class="demo-num">2</div>
+          <h3>Connexion valide</h3>
+          <p style="font-size: 0.9rem;">Compte <code class="inline">1001</code>, PIN <code class="inline">1234</code> → accès au menu d'Alice Martin.</p>
+        </div>
+        <div class="demo-step">
+          <div class="demo-num">3</div>
+          <h3>Opérations</h3>
+          <p style="font-size: 0.9rem;">Dépôt <code class="inline">1000</code>, retrait refusé <code class="inline">2000</code>, puis retrait valide <code class="inline">995</code> → <code class="inline">5.00</code>.</p>
+        </div>
+        <div class="demo-step">
+          <div class="demo-num">4</div>
+          <h3>Persistance</h3>
+          <p style="font-size: 0.9rem;">Quitter (<code class="inline">4</code>), relancer <code class="inline">./distributeur</code> et vérifier que le solde est toujours <code class="inline">5.00</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÉTAPE 8 -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="step-tag">Étape 8 sur 8</div>
+          <h2>Bilan, Difficultés &amp; Perspectives</h2>
+        </div>
+        <span class="speaker both">Liam &amp; Mathis</span>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3><span class="dot green"></span> Difficultés résolues</h3>
+          <ul>
+            <li><strong>Gestion de <code class="inline">scanf</code></strong> et vidage du buffer d'entrée <code class="inline">stdin</code>.</li>
+            <li><strong>Persistance</strong> : éviter d'écraser les fichiers au démarrage et supprimer les résidus en fin de fichier (<code class="inline">"r+"</code> → <code class="inline">"r"</code> puis <code class="inline">"w"</code>).</li>
+            <li><strong>Structuration C</strong> : passage d'inclusions de <code class="inline">.c</code> à une architecture propre <code class="inline">include/</code> + <code class="inline">Makefile</code> sans aucun warning.</li>
+          </ul>
+        </div>
+        <div class="card highlight">
+          <h3><span class="dot"></span> Différences avec un vrai DAB</h3>
+          <ul>
+            <li><strong>Réseau &amp; BDD</strong> : serveur bancaire centralisé au lieu de fichiers <code class="inline">.txt</code> locaux.</li>
+            <li><strong>Sécurité</strong> : carte à puce (EMV), chiffrement et PIN jamais stocké en clair.</li>
+            <li><strong>Matériel</strong> : gestion des coupures de billets, reçus papier et capteur carte.</li>
+            <li><strong>Traçabilité</strong> : historique des transactions et journal d'audit.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE FIN : REMERCIEMENTS & QUESTIONS -->
+    <section class="slide end-slide">
+      <div class="hero-badge">Fin de présentation</div>
+      <h1>Merci pour votre attention</h1>
+      <p style="font-size: 1.25rem; color: #cbd5e1; max-width: 560px;">
+        Avez-vous des questions ?
+      </p>
+      <div class="pill-row" style="justify-content: center; margin-top: 8px;">
+        <span class="speaker b1">Liam</span>
+        <span class="speaker b2">Mathis</span>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <span><strong>← / →</strong> naviguer • <strong>F</strong> plein écran</span>
+    </div>
+    <div class="dots" id="dots"></div>
+    <div class="controls">
+      <button class="ctrl" id="prevBtn" onclick="changeSlide(-1)">← Précédent</button>
+      <span id="counter" style="min-width: 48px; text-align: center; font-weight: 600; color: #e2e8f0;">1 / 9</span>
+      <button class="ctrl" id="nextBtn" onclick="changeSlide(1)">Suivant →</button>
+      <button class="ctrl" onclick="toggleFullscreen()" title="Plein écran (F)">⛶</button>
+    </div>
+  </footer>
+
+  <script>
+    const slides = document.querySelectorAll(".slide");
+    const progress = document.getElementById("progress");
+    const counter = document.getElementById("counter");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const dotsContainer = document.getElementById("dots");
+    let current = 0;
+
+    // Build clickable slide dots
+    slides.forEach((_, i) => {
+      const btn = document.createElement("button");
+      btn.className = "dot-nav";
+      btn.setAttribute("aria-label", `Diapositive ${i + 1}`);
+      btn.onclick = () => { current = i; updateSlide(); };
+      dotsContainer.appendChild(btn);
+    });
+    const dotBtns = document.querySelectorAll(".dot-nav");
+
+    function updateSlide() {
+      slides.forEach((s, i) => s.classList.toggle("active", i === current));
+      dotBtns.forEach((d, i) => d.classList.toggle("active", i === current));
+      const pct = ((current + 1) / slides.length) * 100;
+      progress.style.width = pct + "%";
+      counter.textContent = `${current + 1} / ${slides.length}`;
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === slides.length - 1;
+    }
+
+    function goToSlide(index) {
+      if (index >= 0 && index < slides.length) {
+        current = index;
+        updateSlide();
+      }
+    }
+
+    function changeSlide(delta) {
+      const next = current + delta;
+      if (next >= 0 && next < slides.length) {
+        current = next;
+        updateSlide();
+      }
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " ") {
+        e.preventDefault();
+        changeSlide(1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        changeSlide(-1);
+      } else if (e.key === "f" || e.key === "F") {
+        toggleFullscreen();
+      }
+    });
+
+    updateSlide();
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Binaires et fichiers compilés C
+distributeur
+a.out
+*.out
+*.o
+*.dSYM/
+
+# Fichiers système macOS / éditeurs
+.DS_Store
+*.swp
+*.swo
+.vscode/
+.idea/
