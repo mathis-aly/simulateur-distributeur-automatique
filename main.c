@@ -13,16 +13,3 @@ int main() {
 
     return 0;
 }
-
-
-int choix() {
-    int choix;
-    printf("1. Retrait\n");
-    printf("2. Dépôt\n");
-    printf("3. Quitter\n");
-    printf("Entrez votre choix : ");
-    scanf("%d", &choix);
-    return choix;
-}
-
-

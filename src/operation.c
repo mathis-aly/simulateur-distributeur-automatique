@@ -78,12 +78,21 @@ Account createAccount(int id, const char* name, float balance, int account_numbe
     account.sold = sold;
 
     snprintf(account.balanceFile, sizeof(account.balanceFile), "data/balance%d.txt", account_number);
-    FILE* balance_file = fopen(account.balanceFile, "w");
-    if (balance_file == NULL) {
-        perror("Unable to create balance file");
+    FILE* existing_file = fopen(account.balanceFile, "r");
+    if (existing_file != NULL) {
+        float saved_balance;
+        if (fscanf(existing_file, "%f", &saved_balance) == 1) {
+            account.balance = saved_balance;
+        }
+        fclose(existing_file);
     } else {
-        fprintf(balance_file, "0\n");
-        fclose(balance_file);
+        FILE* balance_file = fopen(account.balanceFile, "w");
+        if (balance_file == NULL) {
+            perror("Unable to create balance file");
+        } else {
+            fprintf(balance_file, "%.2f\n", balance);
+            fclose(balance_file);
+        }
     }
 
     ACCOUNT_STORAGE[id] = account;
@@ -127,7 +136,7 @@ void depositMoney(Account* account, float amount) {
         return;
     }
 
-    FILE* balance_file = fopen(account->balanceFile, "r+");
+    FILE* balance_file = fopen(account->balanceFile, "r");
     if (balance_file == NULL) {
         perror("Unable to open balance file");
         return;
@@ -139,11 +148,18 @@ void depositMoney(Account* account, float amount) {
         printf("Invalid balance file.\n");
         return;
     }
+    fclose(balance_file);
+
     balance += amount;
 
-    fseek(balance_file, 0, SEEK_SET);
+    balance_file = fopen(account->balanceFile, "w");
+    if (balance_file == NULL) {
+        perror("Unable to update balance file");
+        return;
+    }
     fprintf(balance_file, "%.2f\n", balance);
     fclose(balance_file);
+    account->balance = balance;
 
     printf("Deposited %.2f successfully!\n", amount);
 }
@@ -154,7 +170,7 @@ void withdrawMoney(Account* account, float amount) {
         return;
     }
 
-    FILE* balance_file = fopen(account->balanceFile, "r+");
+    FILE* balance_file = fopen(account->balanceFile, "r");
     if (balance_file == NULL) {
         perror("Unable to open balance file");
         return;
@@ -166,18 +182,23 @@ void withdrawMoney(Account* account, float amount) {
         printf("Invalid balance file.\n");
         return;
     }
+    fclose(balance_file);
 
     if (amount > balance) {
         printf("Insufficient funds. Current balance: %.2f\n", balance);
-        fclose(balance_file);
         return;
     }
 
     balance -= amount;
 
-    fseek(balance_file, 0, SEEK_SET);
+    balance_file = fopen(account->balanceFile, "w");
+    if (balance_file == NULL) {
+        perror("Unable to update balance file");
+        return;
+    }
     fprintf(balance_file, "%.2f\n", balance);
     fclose(balance_file);
+    account->balance = balance;
 
     printf("Withdrew %.2f successfully!\n", amount);
 }
@@ -200,8 +221,8 @@ Account* connectToAccount(int account_number) {
     }
 
     int RemainingTries = 3;
-    int code = 0;
-    while (RemainingTries > 0 && account->code != code) {
+    int code;
+    while (RemainingTries > 0) {
         printf("Enter your code (Remaining tries: %d): ", RemainingTries);
         if (scanf("%d", &code) != 1) {
             int character;
@@ -212,18 +233,17 @@ Account* connectToAccount(int account_number) {
             continue;
         }
 
-        if (account->code != code) {
-            printf("Incorrect code.\n");
-            RemainingTries--;
-            if (RemainingTries == 0) {
-                printf("Too many incorrect attempts. Exiting.\n");
-                return NULL;
-            }
+        if (code == account->code) {
+            printf("Connected to account successfully!\n");
+            return account;
         }
+
+        printf("Incorrect code.\n");
+        RemainingTries--;
     }
 
-    printf("Connected to account successfully!\n");
-    return account;
+    printf("Too many incorrect attempts. Exiting.\n");
+    return NULL;
 }
 
 void distributeur() {
