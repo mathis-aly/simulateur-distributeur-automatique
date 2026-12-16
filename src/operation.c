@@ -1,15 +1,8 @@
-#include <math.h>
 #include <stdio.h>
-#include "struct.c"
+#include "operation.h"
 
 Account* ACCOUNTS[100];
 static Account ACCOUNT_STORAGE[100];
-
-int consultBalance(Account* account);
-void depositMoney(Account* account, float amount);
-void withdrawMoney(Account* account, float amount);
-Account* getAccountByNumber(int account_number);
-Account* connectToAccount(int account_number);
 
 
 int loop(Account* account) {
@@ -246,7 +239,7 @@ Account* connectToAccount(int account_number) {
     return NULL;
 }
 
-void distributeur() {
+void distributeur(void) {
     int account_number;
     printf("Enter your account number: ");
     if (scanf("%d", &account_number) != 1) {
