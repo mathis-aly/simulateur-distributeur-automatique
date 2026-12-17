@@ -2,6 +2,7 @@
 #include "operation.h"
 
 static Account ACCOUNTS[100];
+static int next_account_index = 0;
 
 
 int loop(Account* account) {
@@ -57,8 +58,12 @@ int loop(Account* account) {
 
 Account createAccount(User user, float balance, int account_number, int code, float sold) {
     Account account = {0};
-    if (user.id < 0 || user.id >= 100 || account_number < 0) {
+    if (user.id < 0 || account_number < 0) {
         printf("Invalid account ID or number.\n");
+        return account;
+    }
+    if (next_account_index >= 100) {
+        printf("Maximum number of accounts reached.\n");
         return account;
     }
 
@@ -86,7 +91,8 @@ Account createAccount(User user, float balance, int account_number, int code, fl
         }
     }
 
-    ACCOUNTS[user.id] = account;
+    ACCOUNTS[next_account_index] = account;
+    next_account_index++;
 
     printf("Account created successfully!\n");
     printf("User ID: %d\n", account.user.id);

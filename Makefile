@@ -14,3 +14,5 @@ clean:
 re: clean all
 
 .PHONY: all clean re
+
+#gcc -Wall -Wextra -Iinclude main.c src/operation.c -o distributeur
