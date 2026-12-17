@@ -1,8 +1,7 @@
 #include <stdio.h>
 #include "operation.h"
 
-Account* ACCOUNTS[100];
-static Account ACCOUNT_STORAGE[100];
+static Account ACCOUNTS[100];
 
 
 int loop(Account* account) {
@@ -56,15 +55,14 @@ int loop(Account* account) {
     }
 }
 
-Account createAccount(int id, const char* name, float balance, int account_number, int code, float sold) {
+Account createAccount(User user, float balance, int account_number, int code, float sold) {
     Account account = {0};
-    if (id < 0 || id >= 100 || account_number < 0) {
+    if (user.id < 0 || user.id >= 100 || account_number < 0) {
         printf("Invalid account ID or number.\n");
         return account;
     }
 
-    account.user.id = id;
-    snprintf(account.user.name, sizeof(account.user.name), "%s", name);
+    account.user = user;
     account.balance = balance;
     account.account_number = account_number;
     account.code = code;
@@ -88,12 +86,11 @@ Account createAccount(int id, const char* name, float balance, int account_numbe
         }
     }
 
-    ACCOUNT_STORAGE[id] = account;
-    ACCOUNTS[id] = &ACCOUNT_STORAGE[id];
+    ACCOUNTS[user.id] = account;
 
     printf("Account created successfully!\n");
     printf("User ID: %d\n", account.user.id);
-    printf("User Name: %s\n", account.user.name);
+    printf("User Name: %s %s\n", account.user.prenom, account.user.nom);
     printf("Balance: %.2f\n", account.balance);
     printf("Account Number: %d\n", account.account_number);
     printf("Code: %d\n", account.code);
@@ -198,8 +195,9 @@ void withdrawMoney(Account* account, float amount) {
 
 Account* getAccountByNumber(int account_number) {
     for (int id = 0; id < 100; id++) {
-        if (ACCOUNTS[id] != NULL && ACCOUNTS[id]->account_number == account_number) {
-            return ACCOUNTS[id];
+        if (ACCOUNTS[id].balanceFile[0] != '\0' &&
+            ACCOUNTS[id].account_number == account_number) {
+            return &ACCOUNTS[id];
         }
     }
     return NULL;
@@ -251,7 +249,7 @@ void distributeur(void) {
     if (account == NULL) {
         return;
     }
-    printf("Welcome, %s!\n", account->user.name);
+    printf("Welcome, %s %s!\n", account->user.prenom, account->user.nom);
     puts("\n");
     loop(account);
 }

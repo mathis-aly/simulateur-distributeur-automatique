@@ -3,7 +3,7 @@
 
 #include "struct.h"
 
-Account createAccount(int id, const char* name, float balance, int account_number, int code, float sold);
+Account createAccount(User user, float balance, int account_number, int code, float sold);
 int consultBalance(Account* account);
 void depositMoney(Account* account, float amount);
 void withdrawMoney(Account* account, float amount);

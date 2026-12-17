@@ -1,10 +1,15 @@
 #include <stdio.h>
 #include "operation.h"
+#include "struct.h"
 
 int main(void) {
-    createAccount(1, "Alice Martin", 0.0f, 1001, 1234, 0.0f);
-    createAccount(2, "Karim Dupont", 0.0f, 1002, 2345, 0.0f);
-    createAccount(3, "Sofia Bernard", 0.0f, 1003, 3456, 0.0f);
+    User user1 = {1, "Alice", "Martin"};
+    User user2 = {2, "Karim", "Dupont"};
+    User user3 = {3, "Sofia", "Bernard"};
+
+    createAccount(user1, 0.0f, 1001, 1234, 0.0f);
+    createAccount(user2, 0.0f, 1002, 2345, 0.0f);
+    createAccount(user3, 0.0f, 1003, 3456, 0.0f);
     puts("\n");
     distributeur();
 

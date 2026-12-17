@@ -3,7 +3,8 @@
 
 typedef struct User {
     int id;
-    char name[50];
+    char prenom[50];
+    char nom[50];
 } User;
 
 typedef struct Account {
